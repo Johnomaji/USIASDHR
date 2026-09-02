@@ -2,7 +2,7 @@
 
 import { verifySession } from '@/lib/dal'
 import { prisma } from '@/lib/prisma'
-import { stripe } from '@/lib/stripe'
+import { getStripe } from '@/lib/stripe'
 import { ngnToUsd, ngnToUsdCents } from '@/lib/pricing'
 import { resolveCoupon } from '@/lib/coupon'
 import { redirect } from 'next/navigation'
@@ -121,7 +121,7 @@ export async function initiateStripePayment(formData: FormData) {
 
   let checkoutUrl: string | null = null
   try {
-    const checkout = await stripe.checkout.sessions.create({
+    const checkout = await getStripe().checkout.sessions.create({
       mode: 'payment',
       customer_email: session.user.email ?? undefined,
       client_reference_id: reference,

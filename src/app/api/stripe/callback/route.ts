@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { stripe } from '@/lib/stripe'
+import { getStripe } from '@/lib/stripe'
 import { fulfillPayment } from '@/lib/fulfillment'
 
 // Stripe's success_url. The webhook is the authoritative path; this exists so a
@@ -11,7 +11,7 @@ export async function GET(request: NextRequest) {
   let reference: string | null = null
   let paid = false
   try {
-    const checkout = await stripe.checkout.sessions.retrieve(sessionId)
+    const checkout = await getStripe().checkout.sessions.retrieve(sessionId)
     reference = checkout.metadata?.reference ?? checkout.client_reference_id
     paid = checkout.payment_status === 'paid'
   } catch {
