@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { fulfillPayment, markPaymentFailed } from '@/lib/fulfillment'
 
 export async function GET(request: NextRequest) {
   const reference = request.nextUrl.searchParams.get('reference')
@@ -22,18 +23,11 @@ export async function GET(request: NextRequest) {
   const json = await verify.json()
 
   if (json.status && json.data?.status === 'success') {
-    await prisma.$transaction([
-      prisma.payment.update({ where: { reference }, data: { status: 'COMPLETED' } }),
-      prisma.enrollment.upsert({
-        where: { userId_courseId: { userId: payment.userId, courseId: payment.courseId } },
-        update: {},
-        create: { userId: payment.userId, courseId: payment.courseId },
-      }),
-    ])
+    await fulfillPayment(reference)
     return NextResponse.redirect(new URL(`/learn/${payment.course.slug}`, request.url))
   }
 
-  await prisma.payment.update({ where: { reference }, data: { status: 'FAILED' } })
+  await markPaymentFailed(reference)
   return NextResponse.redirect(
     new URL(`/courses/${payment.course.slug}?payment=failed`, request.url)
   )

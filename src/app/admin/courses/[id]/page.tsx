@@ -2,6 +2,7 @@ import { prisma } from '@/lib/prisma'
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
 import PricingForm from './_components/PricingForm'
+import DisplayForm from './_components/DisplayForm'
 import type { Metadata } from 'next'
 
 type Props = { params: Promise<{ id: string }> }
@@ -9,14 +10,21 @@ type Props = { params: Promise<{ id: string }> }
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params
   const course = await prisma.course.findUnique({ where: { id }, select: { title: true } })
-  return { title: course ? `Pricing: ${course.title}` : 'Not Found' }
+  return { title: course ? `Settings: ${course.title}` : 'Not Found' }
 }
 
-export default async function AdminCoursePricingPage({ params }: Props) {
+export default async function AdminCourseSettingsPage({ params }: Props) {
   const { id } = await params
   const course = await prisma.course.findUnique({
     where: { id },
-    select: { id: true, title: true, isFree: true, price: true },
+    select: {
+      id: true,
+      title: true,
+      isFree: true,
+      price: true,
+      coverImage: true,
+      sortOrder: true,
+    },
   })
   if (!course) notFound()
 
@@ -29,14 +37,31 @@ export default async function AdminCoursePricingPage({ params }: Props) {
         ← Back to courses
       </Link>
 
-      <h1 className="text-xl font-bold text-slate-900 mb-1">{course.title}</h1>
-      <p className="text-sm text-slate-500 mb-8">Set whether this course is free or requires payment.</p>
+      <h1 className="text-xl font-bold text-slate-900 mb-8">{course.title}</h1>
 
-      <PricingForm
-        courseId={course.id}
-        initialIsFree={course.isFree}
-        initialPrice={course.price ? Number(course.price) : null}
-      />
+      <section className="mb-10">
+        <h2 className="text-sm font-bold text-slate-900 mb-1">Pricing</h2>
+        <p className="text-sm text-slate-500 mb-6">
+          Set whether this course is free or requires payment.
+        </p>
+        <PricingForm
+          courseId={course.id}
+          initialIsFree={course.isFree}
+          initialPrice={course.price ? Number(course.price) : null}
+        />
+      </section>
+
+      <section className="border-t border-slate-200 pt-10">
+        <h2 className="text-sm font-bold text-slate-900 mb-1">Display</h2>
+        <p className="text-sm text-slate-500 mb-6">
+          Control the thumbnail and where this course appears in listings.
+        </p>
+        <DisplayForm
+          courseId={course.id}
+          initialCoverImage={course.coverImage}
+          initialSortOrder={course.sortOrder}
+        />
+      </section>
     </div>
   )
 }

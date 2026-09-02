@@ -42,7 +42,7 @@ export default async function CoursesPage({ searchParams }: Props) {
       ...(safeCategory ? { category: safeCategory } : {}),
       ...(safeLevel ? { level: safeLevel } : {}),
     },
-    orderBy: { createdAt: 'asc' },
+    orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
     select: {
       slug: true,
       title: true,

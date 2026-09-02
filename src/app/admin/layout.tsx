@@ -6,6 +6,7 @@ const navLinks = [
   { href: '/admin/users', label: 'Users' },
   { href: '/admin/enrollments', label: 'Enrollments' },
   { href: '/admin/courses', label: 'Courses' },
+  { href: '/admin/coupons', label: 'Coupons' },
 ]
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {

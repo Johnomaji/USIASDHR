@@ -45,6 +45,7 @@ model Course {
   published    Boolean       @default(false)
   isFree       Boolean       @default(true)
   price        Decimal?      @db.Decimal(10, 2)
+  sortOrder    Int           @default(0)
   instructorId String
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
@@ -53,6 +54,7 @@ model Course {
   enrollments  Enrollment[]
   modules      Module[]
   payments     Payment[]
+  coupons      Coupon[]
 }
 
 model Module {
@@ -197,19 +199,38 @@ model Certificate {
 }
 
 model Payment {
-  id        String        @id @default(cuid())
+  id        String          @id @default(cuid())
   userId    String
   courseId  String
-  amount    Decimal       @db.Decimal(10, 2)
-  currency  String        @default("NGN")
-  reference String        @unique
-  status    PaymentStatus @default(PENDING)
-  createdAt DateTime      @default(now())
-  updatedAt DateTime      @updatedAt
-  course    Course        @relation(fields: [courseId], references: [id])
-  user      User          @relation(fields: [userId], references: [id])
+  amount    Decimal         @db.Decimal(10, 2)
+  currency  String          @default("NGN")
+  provider  PaymentProvider @default(PAYSTACK)
+  couponId  String?
+  reference String          @unique
+  status    PaymentStatus   @default(PENDING)
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
+  course    Course          @relation(fields: [courseId], references: [id])
+  user      User            @relation(fields: [userId], references: [id])
+  coupon    Coupon?         @relation(fields: [couponId], references: [id])
 
   @@index([userId, courseId])
+}
+
+model Coupon {
+  id             String       @id @default(cuid())
+  code           String       @unique
+  discountType   DiscountType
+  discountValue  Decimal      @db.Decimal(10, 2)
+  courseId       String?
+  expiresAt      DateTime?
+  maxRedemptions Int?
+  redemptions    Int          @default(0)
+  active         Boolean      @default(true)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  course         Course?      @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  payments       Payment[]
 }
 
 enum Role {
@@ -228,4 +249,14 @@ enum PaymentStatus {
   PENDING
   COMPLETED
   FAILED
+}
+
+enum PaymentProvider {
+  PAYSTACK
+  STRIPE
+}
+
+enum DiscountType {
+  PERCENTAGE
+  FIXED
 }

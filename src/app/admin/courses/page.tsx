@@ -12,7 +12,7 @@ function formatPrice(price: unknown): string {
 
 export default async function AdminCoursesPage() {
   const courses = await prisma.course.findMany({
-    orderBy: { createdAt: 'asc' },
+    orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
     select: {
       id: true,
       title: true,
@@ -87,7 +87,7 @@ export default async function AdminCoursesPage() {
                       href={`/admin/courses/${course.id}`}
                       className="text-sm font-medium text-slate-500 hover:text-slate-700 transition-colors"
                     >
-                      Edit pricing
+                      Settings
                     </Link>
                   </div>
                 </td>

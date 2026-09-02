@@ -4,7 +4,8 @@ import { notFound } from 'next/navigation'
 import { prisma } from '@/lib/prisma'
 import { getSession } from '@/lib/dal'
 import { enrollInCourse } from '@/actions/enrollment'
-import { initiatePayment } from '@/actions/payment'
+import { ngnToUsd } from '@/lib/pricing'
+import CheckoutPanel from './_components/CheckoutPanel'
 import type { CourseLevel } from '@prisma/client'
 
 const levelLabel: Record<CourseLevel, string> = {
@@ -82,6 +83,8 @@ export default async function CourseDetailPage({ params }: Props) {
   }
 
   const totalLessons = course.modules.reduce((sum, m) => sum + m.lessons.length, 0)
+  const priceNgn = course.isFree || !course.price ? null : Number(course.price)
+  const priceUsd = priceNgn === null ? null : ngnToUsd(priceNgn)
 
   const jsonLd = {
     '@context': 'https://schema.org',
@@ -201,19 +204,21 @@ export default async function CourseDetailPage({ params }: Props) {
         {/* Enrollment sidebar */}
         <aside className="mt-10 lg:mt-0" aria-label="Enrollment">
           <div className="bg-white border border-slate-200 rounded-xl p-6 lg:sticky lg:top-24 shadow-sm">
+            {/* CheckoutPanel renders its own price so it can reflect a coupon. */}
             {course.isFree ? (
               <>
                 <p className="text-2xl font-bold text-slate-900 mb-1">Free</p>
                 <p className="text-sm text-slate-500 mb-6">Full access &middot; No expiry</p>
               </>
-            ) : (
+            ) : !session || isEnrolled ? (
               <>
                 <p className="text-2xl font-bold text-slate-900 mb-1">
-                  ₦{Number(course.price).toLocaleString('en-NG', { minimumFractionDigits: 0 })}
+                  ₦{priceNgn!.toLocaleString('en-NG')}
+                  <span className="text-base font-medium text-slate-500"> or ${priceUsd}</span>
                 </p>
                 <p className="text-sm text-slate-500 mb-6">One-time payment &middot; Lifetime access</p>
               </>
-            )}
+            ) : null}
 
             {!session ? (
               <>
@@ -252,15 +257,11 @@ export default async function CourseDetailPage({ params }: Props) {
                 </button>
               </form>
             ) : (
-              <form action={initiatePayment}>
-                <input type="hidden" name="courseId" value={course.id} />
-                <button
-                  type="submit"
-                  className="w-full px-6 py-3 rounded-lg bg-primary-600 text-white font-semibold hover:bg-primary-700 transition-colors"
-                >
-                  Pay to enroll
-                </button>
-              </form>
+              <CheckoutPanel
+                courseId={course.id}
+                priceNgn={priceNgn!}
+                priceUsd={priceUsd!}
+              />
             )}
 
             <ul className="mt-6 space-y-2 text-sm text-slate-600 list-none p-0 m-0">

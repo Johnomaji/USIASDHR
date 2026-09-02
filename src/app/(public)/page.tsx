@@ -87,7 +87,7 @@ export default async function LandingPage() {
   const featuredCourses = await prisma.course.findMany({
     where: { published: true },
     take: 3,
-    orderBy: { createdAt: 'asc' },
+    orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
     select: {
       slug: true,
       title: true,

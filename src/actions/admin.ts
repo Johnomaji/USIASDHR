@@ -41,6 +41,30 @@ export async function updateCoursePricing(
   revalidatePath('/')
 }
 
+export async function updateCourseDisplay(
+  _prevState: { error?: string; success?: boolean } | null | undefined,
+  formData: FormData
+) {
+  await verifyRole(['ADMIN'])
+
+  const courseId = formData.get('courseId') as string
+  const coverImage = (formData.get('coverImage') as string)?.trim() || null
+  const sortOrder = Number.parseInt(formData.get('sortOrder') as string, 10)
+
+  if (!Number.isFinite(sortOrder)) return { error: 'Display order must be a whole number.' }
+
+  await prisma.course.update({
+    where: { id: courseId },
+    data: { coverImage, sortOrder },
+  })
+
+  revalidatePath('/admin/courses')
+  revalidatePath('/courses')
+  revalidatePath('/')
+
+  return { success: true }
+}
+
 export async function toggleCoursePublished(courseId: string, published: boolean) {
   await verifyRole(['ADMIN'])
   await prisma.course.update({ where: { id: courseId }, data: { published } })
