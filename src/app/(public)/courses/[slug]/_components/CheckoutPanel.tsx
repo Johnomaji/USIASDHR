@@ -3,7 +3,6 @@
 import { useActionState } from 'react'
 import {
   previewCoupon,
-  initiatePaystackPayment,
   initiateStripePayment,
   type CouponPreview,
 } from '@/actions/payment'
@@ -74,39 +73,25 @@ export default function CheckoutPanel({ courseId, priceNgn, priceUsd }: Props) {
             <span className="text-red-600">{preview.error}</span>
           ) : applied ? (
             <span className="text-emerald-700">
-              Coupon {applied.code} applied — you save {ngn(applied.discountNgn)}.
+              Coupon {applied.code} applied — you save ${priceUsd - applied.finalUsd}.
             </span>
           ) : null}
         </p>
       </form>
 
-      <div role="group" aria-labelledby="payment-options-heading">
-        <h2 id="payment-options-heading" className="text-sm font-semibold text-slate-700 mb-3">
-          Choose how to pay
-        </h2>
-        <form>
-          <input type="hidden" name="courseId" value={courseId} />
-          <input type="hidden" name="couponCode" value={applied?.code ?? ''} />
+      <form>
+        <input type="hidden" name="courseId" value={courseId} />
+        <input type="hidden" name="couponCode" value={applied?.code ?? ''} />
 
-          <button
-            type="submit"
-            formAction={initiatePaystackPayment}
-            className="w-full px-6 py-3 rounded-lg bg-primary-600 text-white font-semibold hover:bg-primary-700 transition-colors"
-          >
-            Pay {ngn(payNgn)} in Naira
-          </button>
-          <p className="mt-1.5 text-xs text-slate-500">Card, bank transfer, or USSD via Paystack.</p>
-
-          <button
-            type="submit"
-            formAction={initiateStripePayment}
-            className="mt-4 w-full px-6 py-3 rounded-lg border-2 border-primary-600 text-primary-700 font-semibold hover:bg-primary-50 transition-colors"
-          >
-            Pay ${payUsd} in US Dollars
-          </button>
-          <p className="mt-1.5 text-xs text-slate-500">International card payment via Stripe.</p>
-        </form>
-      </div>
+        <button
+          type="submit"
+          formAction={initiateStripePayment}
+          className="w-full px-6 py-3 rounded-lg bg-primary-600 text-white font-semibold hover:bg-primary-700 transition-colors"
+        >
+          Pay ${payUsd} — Enroll Now
+        </button>
+        <p className="mt-1.5 text-xs text-slate-500">Secure card payment via Stripe.</p>
+      </form>
     </div>
   )
 }

@@ -76,44 +76,6 @@ async function resolvePaidCheckout(formData: FormData) {
   return { session, course, price, couponId }
 }
 
-export async function initiatePaystackPayment(formData: FormData) {
-  const { session, course, price, couponId } = await resolvePaidCheckout(formData)
-  const reference = generateRef()
-
-  const res = await fetch('https://api.paystack.co/transaction/initialize', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${process.env.PAYSTACK_SECRET_KEY}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      email: session.user.email,
-      amount: Math.round(price * 100),
-      currency: 'NGN',
-      reference,
-      callback_url: `${appUrl()}/api/paystack/callback`,
-      metadata: { courseId: course.id, courseSlug: course.slug, userId: session.user.id },
-    }),
-  })
-
-  const json = await res.json()
-  if (!json.status) redirect(`/courses/${course.slug}?payment=error`)
-
-  await prisma.payment.create({
-    data: {
-      userId: session.user.id,
-      courseId: course.id,
-      amount: price,
-      currency: 'NGN',
-      provider: 'PAYSTACK',
-      couponId,
-      reference,
-    },
-  })
-
-  redirect(json.data.authorization_url)
-}
-
 export async function initiateStripePayment(formData: FormData) {
   const { session, course, price, couponId } = await resolvePaidCheckout(formData)
   const reference = generateRef()
