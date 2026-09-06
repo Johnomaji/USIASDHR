@@ -16,6 +16,7 @@ const levelLabel: Record<CourseLevel, string> = {
 
 type Props = {
   params: Promise<{ slug: string }>
+  searchParams: Promise<{ payment?: string }>
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -36,8 +37,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   }
 }
 
-export default async function CourseDetailPage({ params }: Props) {
+export default async function CourseDetailPage({ params, searchParams }: Props) {
   const { slug } = await params
+  const { payment } = await searchParams
 
   const [course, session] = await Promise.all([
     prisma.course.findUnique({
@@ -112,6 +114,17 @@ export default async function CourseDetailPage({ params }: Props) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
+      {payment === 'cancelled' && (
+        <div role="alert" className="mb-6 rounded-lg bg-amber-50 border border-amber-200 px-4 py-3 text-sm text-amber-800">
+          Payment cancelled — you were not charged. You can try again below.
+        </div>
+      )}
+      {(payment === 'error' || payment === 'pending') && (
+        <div role="alert" className="mb-6 rounded-lg bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-800">
+          Something went wrong with your payment. Please try again or contact support.
+        </div>
+      )}
+
       <div className="lg:grid lg:grid-cols-3 lg:gap-12">
         {/* Main content */}
         <div className="lg:col-span-2">
