@@ -7,9 +7,11 @@ import { logout } from '@/actions/auth'
 type Props = {
   isLoggedIn: boolean
   dashboardHref: string
+  userName?: string | null
+  userImage?: string | null
 }
 
-export default function MobileMenu({ isLoggedIn, dashboardHref }: Props) {
+export default function MobileMenu({ isLoggedIn, dashboardHref, userName, userImage }: Props) {
   const [open, setOpen] = useState(false)
   const close = () => setOpen(false)
 
@@ -47,6 +49,18 @@ export default function MobileMenu({ isLoggedIn, dashboardHref }: Props) {
 
           {isLoggedIn ? (
             <>
+              <div className="flex items-center gap-3 px-3 py-2.5">
+                {userImage ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={userImage} alt={userName ?? ''} className="h-9 w-9 rounded-full object-cover" />
+                ) : (
+                  <span className="h-9 w-9 rounded-full bg-primary-100 text-primary-700 flex items-center justify-center text-sm font-semibold select-none">
+                    {userName?.[0]?.toUpperCase() ?? '?'}
+                  </span>
+                )}
+                <span className="text-sm font-medium text-slate-800 truncate">{userName}</span>
+              </div>
+              <div className="my-1 border-t border-slate-100" />
               <Link
                 href={dashboardHref}
                 onClick={close}

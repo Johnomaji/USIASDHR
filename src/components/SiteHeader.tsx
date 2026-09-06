@@ -46,9 +46,21 @@ export default async function SiteHeader() {
               <>
                 <Link
                   href={dashboardHref}
-                  className="text-sm font-medium text-slate-700 hover:text-primary-700 transition-colors"
+                  className="flex items-center gap-2 text-sm font-medium text-slate-700 hover:text-primary-700 transition-colors"
                 >
-                  Dashboard
+                  {session.user.image ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={session.user.image}
+                      alt={session.user.name ?? ''}
+                      className="h-8 w-8 rounded-full object-cover"
+                    />
+                  ) : (
+                    <span className="h-8 w-8 rounded-full bg-primary-100 text-primary-700 flex items-center justify-center text-sm font-semibold select-none">
+                      {session.user.name?.[0]?.toUpperCase() ?? '?'}
+                    </span>
+                  )}
+                  <span>{session.user.name}</span>
                 </Link>
                 <form action={logout}>
                   <button
@@ -78,7 +90,12 @@ export default async function SiteHeader() {
           </div>
 
           {/* Mobile hamburger */}
-          <MobileMenu isLoggedIn={!!session} dashboardHref={dashboardHref} />
+          <MobileMenu
+            isLoggedIn={!!session}
+            dashboardHref={dashboardHref}
+            userName={session?.user?.name}
+            userImage={session?.user?.image}
+          />
         </div>
       </div>
     </header>

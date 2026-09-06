@@ -24,11 +24,11 @@ export default function SiteFooter() {
                   +234 906 203 7222
                 </a>
               </p>
-              <p>
+              {/* <p>
                 <a href="mailto:Info@usiasdhr.com" className="hover:text-white transition-colors">
                   Info@usiasdhr.com
                 </a>
-              </p>
+              </p> */}
             </div>
           </div>
           <div>
