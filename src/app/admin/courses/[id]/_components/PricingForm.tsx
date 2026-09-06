@@ -64,8 +64,7 @@ export default function PricingForm({ courseId, initialIsFree, initialPrice }: P
             />
           </div>
           <p className="mt-1.5 text-xs text-slate-400">
-            Minimum ₦100. Learners choose Naira via Paystack, or the US Dollar equivalent via
-            Stripe.
+            Minimum ₦100. Learners pay the US Dollar equivalent via Stripe.
           </p>
         </div>
       )}

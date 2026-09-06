@@ -5,6 +5,7 @@ import { prisma } from '@/lib/prisma'
 import { getStripe } from '@/lib/stripe'
 import { ngnToUsd, ngnToUsdCents } from '@/lib/pricing'
 import { resolveCoupon } from '@/lib/coupon'
+import { markPaymentFailed } from '@/lib/fulfillment'
 import { redirect } from 'next/navigation'
 
 // Paystack rejects charges below ₦100, and Stripe below roughly $0.50.
@@ -79,7 +80,21 @@ async function resolvePaidCheckout(formData: FormData) {
 export async function initiateStripePayment(formData: FormData) {
   const { session, course, price, couponId } = await resolvePaidCheckout(formData)
   const reference = generateRef()
-  const amountCents = ngnToUsdCents(price)
+  const amountCents = await ngnToUsdCents(price)
+
+  // Write first so the webhook always has a record to fulfill against,
+  // even if the process dies between Stripe redirect and DB write.
+  await prisma.payment.create({
+    data: {
+      userId: session.user.id,
+      courseId: course.id,
+      amount: amountCents / 100,
+      currency: 'USD',
+      provider: 'STRIPE',
+      couponId,
+      reference,
+    },
+  })
 
   let checkoutUrl: string | null = null
   try {
@@ -106,19 +121,10 @@ export async function initiateStripePayment(formData: FormData) {
     checkoutUrl = null
   }
 
-  if (!checkoutUrl) redirect(`/courses/${course.slug}?payment=error`)
-
-  await prisma.payment.create({
-    data: {
-      userId: session.user.id,
-      courseId: course.id,
-      amount: amountCents / 100,
-      currency: 'USD',
-      provider: 'STRIPE',
-      couponId,
-      reference,
-    },
-  })
+  if (!checkoutUrl) {
+    await markPaymentFailed(reference)
+    redirect(`/courses/${course.slug}?payment=error`)
+  }
 
   redirect(checkoutUrl)
 }
@@ -156,6 +162,6 @@ export async function previewCoupon(
     code: result.code,
     discountNgn: result.discountNgn,
     finalNgn: result.finalNgn,
-    finalUsd: result.finalNgn <= 0 ? 0 : ngnToUsd(result.finalNgn),
+    finalUsd: result.finalNgn <= 0 ? 0 : await ngnToUsd(result.finalNgn),
   }
 }

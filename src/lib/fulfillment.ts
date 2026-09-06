@@ -1,5 +1,4 @@
 import 'server-only'
-import { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 
 /**
@@ -19,32 +18,27 @@ export async function fulfillPayment(reference: string) {
   })
   if (!payment) return null
 
-  if (payment.status !== 'COMPLETED') {
-    try {
-      await prisma.$transaction([
-        prisma.payment.update({ where: { reference }, data: { status: 'COMPLETED' } }),
-        prisma.enrollment.upsert({
-          where: { userId_courseId: { userId: payment.userId, courseId: payment.courseId } },
-          update: {},
-          create: { userId: payment.userId, courseId: payment.courseId },
-        }),
-        // Counted on payment, not on preview, so abandoned checkouts don't burn
-        // a redemption slot.
-        ...(payment.couponId
-          ? [
-              prisma.coupon.update({
-                where: { id: payment.couponId },
-                data: { redemptions: { increment: 1 } },
-              }),
-            ]
-          : []),
-      ])
-    } catch (error) {
-      // The other racer enrolled them first; the outcome we wanted still holds.
-      const lostRace =
-        error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002'
-      if (!lostRace) throw error
-    }
+  // Atomically transition PENDING → COMPLETED. Only one concurrent caller wins
+  // (webhook vs. browser callback race). count === 0 means the other caller
+  // already fulfilled it — enrollment upsert below still runs idempotently.
+  const { count } = await prisma.payment.updateMany({
+    where: { reference, status: 'PENDING' },
+    data: { status: 'COMPLETED' },
+  })
+
+  // Enrollment upsert is safe for both callers — the loser just hits update:{}.
+  await prisma.enrollment.upsert({
+    where: { userId_courseId: { userId: payment.userId, courseId: payment.courseId } },
+    update: {},
+    create: { userId: payment.userId, courseId: payment.courseId },
+  })
+
+  // Only the winner increments the coupon so it can't be double-burned.
+  if (count > 0 && payment.couponId) {
+    await prisma.coupon.update({
+      where: { id: payment.couponId },
+      data: { redemptions: { increment: 1 } },
+    })
   }
 
   return payment.course.slug

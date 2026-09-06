@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation'
 import Link from 'next/link'
 import PricingForm from './_components/PricingForm'
 import DisplayForm from './_components/DisplayForm'
+import DeleteCoursePanel from './_components/DeleteCoursePanel'
 import type { Metadata } from 'next'
 
 type Props = { params: Promise<{ id: string }> }
@@ -24,6 +25,7 @@ export default async function AdminCourseSettingsPage({ params }: Props) {
       price: true,
       coverImage: true,
       sortOrder: true,
+      _count: { select: { enrollments: true, payments: true } },
     },
   })
   if (!course) notFound()
@@ -51,7 +53,7 @@ export default async function AdminCourseSettingsPage({ params }: Props) {
         />
       </section>
 
-      <section className="border-t border-slate-200 pt-10">
+      <section className="border-t border-slate-200 pt-10 mb-10">
         <h2 className="text-sm font-bold text-slate-900 mb-1">Display</h2>
         <p className="text-sm text-slate-500 mb-6">
           Control the thumbnail and where this course appears in listings.
@@ -62,6 +64,13 @@ export default async function AdminCourseSettingsPage({ params }: Props) {
           initialSortOrder={course.sortOrder}
         />
       </section>
+
+      <DeleteCoursePanel
+        courseId={course.id}
+        courseTitle={course.title}
+        enrollmentCount={course._count.enrollments}
+        paymentCount={course._count.payments}
+      />
     </div>
   )
 }

@@ -308,6 +308,39 @@ export async function deleteQuestion(formData: FormData) {
   redirect(`/admin/courses/${courseId}/quizzes/${quizId}`)
 }
 
+// ── Course deletion ───────────────────────────────────────────────────────────
+
+export async function deleteCourse(formData: FormData) {
+  await verifyRole(['ADMIN'])
+
+  const courseId = formData.get('courseId') as string
+  const confirmTitle = (formData.get('confirmTitle') as string)?.trim()
+
+  const course = await prisma.course.findUnique({
+    where: { id: courseId },
+    select: { title: true },
+  })
+  if (!course || confirmTitle !== course.title) return
+
+  await prisma.$transaction([
+    // LessonProgress has no cascade from Enrollment or Lesson — must go first
+    prisma.lessonProgress.deleteMany({ where: { enrollment: { courseId } } }),
+    prisma.enrollment.deleteMany({ where: { courseId } }),
+    prisma.certificate.deleteMany({ where: { courseId } }),
+    // QuizAttemptAnswer cascades from QuizAttempt, so delete attempts first
+    prisma.quizAttempt.deleteMany({ where: { quiz: { module: { courseId } } } }),
+    // Payment.courseId is NOT NULL and has no cascade — must delete before course
+    prisma.payment.deleteMany({ where: { courseId } }),
+    // Course delete cascades: Module → Lesson → Attachment; Quiz → Question → Option; Coupon
+    prisma.course.delete({ where: { id: courseId } }),
+  ])
+
+  revalidatePath('/admin/courses')
+  revalidatePath('/courses')
+  revalidatePath('/')
+  redirect('/admin/courses')
+}
+
 // ── Option ────────────────────────────────────────────────────────────────────
 
 export async function addOption(formData: FormData) {

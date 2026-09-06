@@ -21,7 +21,7 @@ type Props = {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params
-  const course = await prisma.course.findUnique({
+  const course = await prisma.course.findFirst({
     where: { slug, published: true },
     select: { title: true, description: true },
   })
@@ -42,7 +42,7 @@ export default async function CourseDetailPage({ params, searchParams }: Props) 
   const { payment } = await searchParams
 
   const [course, session] = await Promise.all([
-    prisma.course.findUnique({
+    prisma.course.findFirst({
       where: { slug, published: true },
       select: {
         id: true,
@@ -86,7 +86,7 @@ export default async function CourseDetailPage({ params, searchParams }: Props) 
 
   const totalLessons = course.modules.reduce((sum, m) => sum + m.lessons.length, 0)
   const priceNgn = course.isFree || !course.price ? null : Number(course.price)
-  const priceUsd = priceNgn === null ? null : ngnToUsd(priceNgn)
+  const priceUsd = priceNgn === null ? null : await ngnToUsd(priceNgn)
 
   const jsonLd = {
     '@context': 'https://schema.org',
