@@ -53,7 +53,8 @@ export default async function CourseDetailPage({ params, searchParams }: Props) 
         slug: true,
         isFree: true,
         price: true,
-        instructor: { select: { name: true } },
+        compareAtPrice: true,
+        instructor: { select: { name: true, credentials: true } },
         modules: {
           orderBy: { order: 'asc' },
           select: {
@@ -61,6 +62,7 @@ export default async function CourseDetailPage({ params, searchParams }: Props) 
             title: true,
             description: true,
             order: true,
+            instructor: { select: { name: true, credentials: true } },
             lessons: {
               orderBy: { order: 'asc' },
               select: { id: true, title: true, order: true, videoUrl: true },
@@ -87,6 +89,10 @@ export default async function CourseDetailPage({ params, searchParams }: Props) 
   const totalLessons = course.modules.reduce((sum, m) => sum + m.lessons.length, 0)
   const priceNgn = course.isFree || !course.price ? null : Number(course.price)
   const priceUsd = priceNgn === null ? null : await ngnToUsd(priceNgn)
+  const compareAtNgn =
+    priceNgn !== null && course.compareAtPrice && Number(course.compareAtPrice) > priceNgn
+      ? Number(course.compareAtPrice)
+      : null
 
   const jsonLd = {
     '@context': 'https://schema.org',
@@ -157,6 +163,9 @@ export default async function CourseDetailPage({ params, searchParams }: Props) 
             {course._count.enrollments} learner
             {course._count.enrollments !== 1 ? 's' : ''} enrolled
           </p>
+          {course.instructor.credentials && (
+            <p className="mt-0.5 text-xs text-slate-500">{course.instructor.credentials}</p>
+          )}
 
           {/* Curriculum */}
           <section className="mt-10" aria-labelledby="curriculum-heading">
@@ -185,6 +194,17 @@ export default async function CourseDetailPage({ params, searchParams }: Props) 
                         {mod.description && (
                           <p className="text-xs text-slate-500 mt-0.5 truncate">
                             {mod.description}
+                          </p>
+                        )}
+                        {mod.instructor && (
+                          <p className="text-xs text-slate-500 mt-0.5">
+                            Developed by{' '}
+                            <span className="font-medium text-slate-600">
+                              {mod.instructor.name}
+                            </span>
+                            {mod.instructor.credentials
+                              ? ` — ${mod.instructor.credentials}`
+                              : ''}
                           </p>
                         )}
                       </div>
@@ -225,6 +245,11 @@ export default async function CourseDetailPage({ params, searchParams }: Props) 
               </>
             ) : !session || isEnrolled ? (
               <>
+                {compareAtNgn !== null && (
+                  <p className="text-sm text-slate-400 line-through">
+                    ₦{compareAtNgn.toLocaleString('en-NG')}
+                  </p>
+                )}
                 <p className="text-2xl font-bold text-slate-900 mb-1">
                   ₦{priceNgn!.toLocaleString('en-NG')}
                   <span className="text-base font-medium text-slate-500"> or ${priceUsd}</span>
@@ -274,6 +299,7 @@ export default async function CourseDetailPage({ params, searchParams }: Props) 
                 courseId={course.id}
                 priceNgn={priceNgn!}
                 priceUsd={priceUsd!}
+                compareAtNgn={compareAtNgn}
               />
             )}
 

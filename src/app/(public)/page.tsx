@@ -96,6 +96,7 @@ export default async function LandingPage() {
       level: true,
       isFree: true,
       price: true,
+      compareAtPrice: true,
       coverImage: true,
       instructor: { select: { name: true } },
       _count: { select: { enrollments: true } },

@@ -5,7 +5,7 @@ import { prisma } from '@/lib/prisma'
  * Idempotent: the Stripe webhook and the browser return URL routinely race,
  * and either one alone must be enough to grant access.
  */
-export async function fulfillPayment(reference: string) {
+export async function fulfillPayment(reference: string, providerRef?: string) {
   const payment = await prisma.payment.findUnique({
     where: { reference },
     select: {
@@ -23,8 +23,16 @@ export async function fulfillPayment(reference: string) {
   // already fulfilled it — enrollment upsert below still runs idempotently.
   const { count } = await prisma.payment.updateMany({
     where: { reference, status: 'PENDING' },
-    data: { status: 'COMPLETED' },
+    data: { status: 'COMPLETED', ...(providerRef ? { providerRef } : {}) },
   })
+
+  // The loser of the race still records the provider id if the winner had none.
+  if (count === 0 && providerRef) {
+    await prisma.payment.updateMany({
+      where: { reference, providerRef: null },
+      data: { providerRef },
+    })
+  }
 
   // Enrollment upsert is safe for both callers — the loser just hits update:{}.
   await prisma.enrollment.upsert({

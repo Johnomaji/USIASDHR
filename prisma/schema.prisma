@@ -12,11 +12,14 @@ model User {
   email               String               @unique
   hashedPassword      String
   role                Role                 @default(STUDENT)
+  // Free-text professional credentials shown under the name on course pages.
+  credentials         String?
   image               String?
   createdAt           DateTime             @default(now())
   updatedAt           DateTime             @updatedAt
   certificates        Certificate[]
   courses             Course[]             @relation("InstructorCourses")
+  modules             Module[]             @relation("ModuleInstructor")
   enrollments         Enrollment[]
   lessonProgress      LessonProgress[]
   passwordResetTokens PasswordResetToken[]
@@ -45,6 +48,9 @@ model Course {
   published    Boolean       @default(false)
   isFree       Boolean       @default(true)
   price        Decimal?      @db.Decimal(10, 2)
+  // Struck-through "was" figure for a sale. Display only — `price` is always
+  // what gets charged, so a sale can never bill the pre-sale amount.
+  compareAtPrice Decimal?    @db.Decimal(10, 2)
   sortOrder    Int           @default(0)
   instructorId String
   createdAt    DateTime      @default(now())
@@ -63,10 +69,14 @@ model Module {
   title       String
   description String?
   order       Int
+  // Set only when this section was authored by someone other than the course
+  // instructor; null means the course-level instructor gets the credit.
+  instructorId String?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
   lessons     Lesson[]
   course      Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  instructor  User?    @relation("ModuleInstructor", fields: [instructorId], references: [id])
   quizzes     Quiz[]
 
   @@index([courseId, order])
@@ -207,6 +217,9 @@ model Payment {
   provider  PaymentProvider @default(PAYSTACK)
   couponId  String?
   reference String          @unique
+  // Provider-side id (Flutterwave transaction id / Stripe session id), written
+  // on fulfillment so reconciliation is a direct lookup rather than a search.
+  providerRef String?
   status    PaymentStatus   @default(PENDING)
   createdAt DateTime        @default(now())
   updatedAt DateTime        @updatedAt
@@ -254,6 +267,7 @@ enum PaymentStatus {
 enum PaymentProvider {
   PAYSTACK
   STRIPE
+  FLUTTERWAVE
 }
 
 enum DiscountType {

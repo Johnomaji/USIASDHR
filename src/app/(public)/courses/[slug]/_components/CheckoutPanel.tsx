@@ -1,9 +1,10 @@
 'use client'
 
-import { useActionState } from 'react'
+import { useActionState, useState } from 'react'
+import { useFormStatus } from 'react-dom'
 import {
   previewCoupon,
-  initiateStripePayment,
+  initiateFlutterwavePayment,
   type CouponPreview,
 } from '@/actions/payment'
 
@@ -11,11 +12,47 @@ type Props = {
   courseId: string
   priceNgn: number
   priceUsd: number
+  compareAtNgn: number | null
 }
 
 const ngn = (amount: number) => `₦${amount.toLocaleString('en-NG')}`
 
-export default function CheckoutPanel({ courseId, priceNgn, priceUsd }: Props) {
+type PayButtonProps = {
+  action: (formData: FormData) => void
+  className: string
+  children: React.ReactNode
+}
+
+/**
+ * Both buttons lock while either is submitting: creating a checkout session
+ * takes a second or so against the provider, and a second click in that window
+ * opens a duplicate session.
+ *
+ * Which button was clicked is tracked locally rather than read from
+ * useFormStatus().data — React overrides any `name` prop on a button whose
+ * formAction is a function, so the button cannot identify itself in the
+ * FormData. No reset is needed because every outcome navigates away.
+ */
+function PayButton({ action, className, children }: PayButtonProps) {
+  const { pending } = useFormStatus()
+  const [clicked, setClicked] = useState(false)
+  const busy = pending && clicked
+
+  return (
+    <button
+      type="submit"
+      formAction={action}
+      onClick={() => setClicked(true)}
+      disabled={pending}
+      aria-busy={busy}
+      className={`${className} disabled:opacity-60 disabled:cursor-not-allowed`}
+    >
+      {busy ? 'Taking you to checkout…' : children}
+    </button>
+  )
+}
+
+export default function CheckoutPanel({ courseId, priceNgn, priceUsd, compareAtNgn }: Props) {
   const [preview, applyCoupon, applying] = useActionState<CouponPreview | null, FormData>(
     previewCoupon,
     null
@@ -37,10 +74,15 @@ export default function CheckoutPanel({ courseId, priceNgn, priceUsd }: Props) {
             <p className="text-sm text-slate-500 line-through">{ngn(priceNgn)}</p>
           </>
         ) : (
-          <p className="text-2xl font-bold text-slate-900 mb-1">
-            {ngn(priceNgn)}
-            <span className="text-base font-medium text-slate-500"> or ${priceUsd}</span>
-          </p>
+          <>
+            {compareAtNgn !== null && (
+              <p className="text-sm text-slate-400 line-through">{ngn(compareAtNgn)}</p>
+            )}
+            <p className="text-2xl font-bold text-slate-900 mb-1">
+              {ngn(priceNgn)}
+              <span className="text-base font-medium text-slate-500"> or ${priceUsd}</span>
+            </p>
+          </>
         )}
         <p className="text-sm text-slate-500">One-time payment &middot; Lifetime access</p>
       </div>
@@ -83,14 +125,15 @@ export default function CheckoutPanel({ courseId, priceNgn, priceUsd }: Props) {
         <input type="hidden" name="courseId" value={courseId} />
         <input type="hidden" name="couponCode" value={applied?.code ?? ''} />
 
-        <button
-          type="submit"
-          formAction={initiateStripePayment}
+        <PayButton
+          action={initiateFlutterwavePayment}
           className="w-full px-6 py-3 rounded-lg bg-primary-600 text-white font-semibold hover:bg-primary-700 transition-colors"
         >
-          Pay ${payUsd} — Enroll Now
-        </button>
-        <p className="mt-1.5 text-xs text-slate-500">Secure card payment via Stripe.</p>
+          Pay {ngn(payNgn)} — Enroll Now
+        </PayButton>
+        <p className="mt-1.5 text-xs text-slate-500">
+          Card, bank transfer or USSD via Flutterwave.
+        </p>
       </form>
     </div>
   )

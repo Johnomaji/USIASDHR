@@ -16,6 +16,7 @@ type CourseCardCourse = {
   level: CourseLevel
   isFree: boolean
   price: unknown
+  compareAtPrice?: unknown
   coverImage?: string | null
   instructor: { name: string }
   _count?: { enrollments: number }
@@ -28,6 +29,9 @@ type Props = {
 
 export default function CourseCard({ course, headingLevel: H = 'h3' }: Props) {
   const badge = levelBadge[course.level]
+  const price = Number(course.price)
+  const compareAt = course.compareAtPrice == null ? null : Number(course.compareAtPrice)
+  const onSale = compareAt !== null && compareAt > price
 
   return (
     <article className="bg-white rounded-xl border border-slate-200 flex flex-col overflow-hidden hover:shadow-md transition-shadow">
@@ -91,7 +95,12 @@ export default function CourseCard({ course, headingLevel: H = 'h3' }: Props) {
               </span>
             ) : (
               <span className="text-xs font-semibold text-slate-700">
-                ₦{Number(course.price).toLocaleString('en-NG', { minimumFractionDigits: 0 })}
+                {onSale && (
+                  <span className="font-normal text-slate-400 line-through mr-1.5">
+                    ₦{compareAt.toLocaleString('en-NG', { minimumFractionDigits: 0 })}
+                  </span>
+                )}
+                ₦{price.toLocaleString('en-NG', { minimumFractionDigits: 0 })}
               </span>
             )}
             <Link

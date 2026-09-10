@@ -7,9 +7,15 @@ type Props = {
   courseId: string
   initialIsFree: boolean
   initialPrice: number | null
+  initialCompareAtPrice: number | null
 }
 
-export default function PricingForm({ courseId, initialIsFree, initialPrice }: Props) {
+export default function PricingForm({
+  courseId,
+  initialIsFree,
+  initialPrice,
+  initialCompareAtPrice,
+}: Props) {
   const [isFree, setIsFree] = useState(initialIsFree)
   const [state, formAction] = useActionState(updateCoursePricing, null)
 
@@ -65,6 +71,34 @@ export default function PricingForm({ courseId, initialIsFree, initialPrice }: P
           </div>
           <p className="mt-1.5 text-xs text-slate-400">
             Minimum ₦100. Learners pay the US Dollar equivalent via Stripe.
+          </p>
+        </div>
+      )}
+
+      {!isFree && (
+        <div>
+          <label
+            htmlFor="compareAtPrice"
+            className="block text-sm font-semibold text-slate-700 mb-1.5"
+          >
+            Sale &ldquo;was&rdquo; price (NGN) — optional
+          </label>
+          <div className="flex items-center gap-2">
+            <span className="text-slate-500 text-sm">₦</span>
+            <input
+              id="compareAtPrice"
+              type="number"
+              name="compareAtPrice"
+              min="100"
+              step="100"
+              defaultValue={initialCompareAtPrice ?? ''}
+              placeholder="Leave blank if not on sale"
+              className="w-64 px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
+            />
+          </div>
+          <p className="mt-1.5 text-xs text-slate-400">
+            Shown struck through beside the price. Display only — learners are always charged the
+            price above.
           </p>
         </div>
       )}

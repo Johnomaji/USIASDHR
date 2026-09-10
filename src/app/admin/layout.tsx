@@ -5,6 +5,7 @@ const navLinks = [
   { href: '/admin', label: 'Dashboard' },
   { href: '/admin/users', label: 'Users' },
   { href: '/admin/enrollments', label: 'Enrollments' },
+  { href: '/admin/payments', label: 'Payments' },
   { href: '/admin/courses', label: 'Courses' },
   { href: '/admin/coupons', label: 'Coupons' },
 ]

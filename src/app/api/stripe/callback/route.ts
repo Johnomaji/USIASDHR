@@ -24,7 +24,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.redirect(new URL('/courses?payment=pending', request.url))
   }
 
-  const slug = await fulfillPayment(reference)
+  const slug = await fulfillPayment(reference, sessionId)
   if (!slug) return NextResponse.redirect(new URL('/courses', request.url))
 
   return NextResponse.redirect(new URL(`/learn/${slug}`, request.url))

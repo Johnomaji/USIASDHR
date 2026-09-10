@@ -23,6 +23,7 @@ export default async function AdminCourseSettingsPage({ params }: Props) {
       title: true,
       isFree: true,
       price: true,
+      compareAtPrice: true,
       coverImage: true,
       sortOrder: true,
       _count: { select: { enrollments: true, payments: true } },
@@ -50,6 +51,7 @@ export default async function AdminCourseSettingsPage({ params }: Props) {
           courseId={course.id}
           initialIsFree={course.isFree}
           initialPrice={course.price ? Number(course.price) : null}
+          initialCompareAtPrice={course.compareAtPrice ? Number(course.compareAtPrice) : null}
         />
       </section>
 

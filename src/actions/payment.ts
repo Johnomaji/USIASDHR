@@ -3,12 +3,13 @@
 import { verifySession } from '@/lib/dal'
 import { prisma } from '@/lib/prisma'
 import { getStripe } from '@/lib/stripe'
+import { createPaymentLink } from '@/lib/flutterwave'
 import { ngnToUsd, ngnToUsdCents } from '@/lib/pricing'
 import { resolveCoupon } from '@/lib/coupon'
 import { markPaymentFailed } from '@/lib/fulfillment'
 import { redirect } from 'next/navigation'
 
-// Paystack rejects charges below ₦100, and Stripe below roughly $0.50.
+// Flutterwave rejects charges below ₦100, and Stripe below roughly $0.50.
 const MIN_CHARGE_NGN = 100
 
 function generateRef() {
@@ -75,6 +76,42 @@ async function resolvePaidCheckout(formData: FormData) {
   if (price < MIN_CHARGE_NGN) price = MIN_CHARGE_NGN
 
   return { session, course, price, couponId }
+}
+
+export async function initiateFlutterwavePayment(formData: FormData) {
+  const { session, course, price, couponId } = await resolvePaidCheckout(formData)
+  const reference = generateRef()
+
+  // Written before the redirect so the webhook always has a row to settle
+  // against, even if the process dies before the learner reaches checkout.
+  await prisma.payment.create({
+    data: {
+      userId: session.user.id,
+      courseId: course.id,
+      amount: price,
+      currency: 'NGN',
+      provider: 'FLUTTERWAVE',
+      couponId,
+      reference,
+      
+    },
+  })
+
+  const link = await createPaymentLink({
+    reference,
+    amountNgn: price,
+    email: session.user.email ?? '',
+    title: course.title,
+    redirectUrl: `${appUrl()}/api/flutterwave/callback`,
+    meta: { courseId: course.id, userId: session.user.id },
+  })
+
+  if (!link) {
+    await markPaymentFailed(reference)
+    redirect(`/courses/${course.slug}?payment=error`)
+  }
+
+  redirect(link)
 }
 
 export async function initiateStripePayment(formData: FormData) {

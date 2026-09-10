@@ -27,13 +27,19 @@ export async function updateCoursePricing(
   const courseId = formData.get('courseId') as string
   const isFree = formData.get('isFree') === 'true'
   const priceRaw = formData.get('price') as string
+  const compareAtRaw = formData.get('compareAtPrice') as string
 
   const price = !isFree && priceRaw ? parseFloat(priceRaw) : null
   if (!isFree && (!price || price <= 0)) return { error: 'Enter a valid price.' }
 
+  const compareAtPrice = !isFree && compareAtRaw ? parseFloat(compareAtRaw) : null
+  if (compareAtPrice !== null && (!Number.isFinite(compareAtPrice) || compareAtPrice <= price!)) {
+    return { error: 'The "was" price must be higher than the price you are charging.' }
+  }
+
   await prisma.course.update({
     where: { id: courseId },
-    data: { isFree, price: price ?? null },
+    data: { isFree, price: price ?? null, compareAtPrice },
   })
 
   revalidatePath('/admin/courses')

@@ -26,7 +26,7 @@ export async function POST(request: NextRequest) {
       const session = event.data.object
       const reference = session.metadata?.reference ?? session.client_reference_id
       if (reference && session.payment_status === 'paid') {
-        await fulfillPayment(reference)
+        await fulfillPayment(reference, session.id)
       }
       break
     }
