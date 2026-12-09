@@ -12,9 +12,18 @@ export async function submitQuiz(formData: FormData) {
 
   if (!quizId || !courseSlug) return
 
+  // Both ids come from the form, so confirm the learner is enrolled in the
+  // course and that the quiz belongs to it. Otherwise a quiz from a course they
+  // never bought could be passed, and could earn that course's certificate.
+  const enrollment = await prisma.enrollment.findFirst({
+    where: { userId: session.user.id, course: { slug: courseSlug, published: true } },
+    select: { courseId: true },
+  })
+  if (!enrollment) redirect(`/courses/${courseSlug}`)
+
   // Load quiz with correct answers server-side only
-  const quiz = await prisma.quiz.findUnique({
-    where: { id: quizId },
+  const quiz = await prisma.quiz.findFirst({
+    where: { id: quizId, module: { courseId: enrollment.courseId } },
     select: {
       passingScore: true,
       maxAttempts: true,
@@ -42,11 +51,12 @@ export async function submitQuiz(formData: FormData) {
 
   for (const question of quiz.questions) {
     const selectedId = formData.get(`q-${question.id}`) as string | null
-    if (selectedId) {
-      answers.push({ questionId: question.id, optionId: selectedId })
-      if (question.options.find((o) => o.id === selectedId)?.isCorrect) {
-        correct++
-      }
+    // Ignore an option that is not one of this question's own; storing it would
+    // either fail on the foreign key or record an answer to a different question.
+    const option = selectedId ? question.options.find((o) => o.id === selectedId) : undefined
+    if (option) {
+      answers.push({ questionId: question.id, optionId: option.id })
+      if (option.isCorrect) correct++
     }
   }
 
@@ -54,26 +64,20 @@ export async function submitQuiz(formData: FormData) {
     quiz.questions.length > 0 ? Math.round((correct / quiz.questions.length) * 100) : 0
   const passed = score >= quiz.passingScore
 
-  const [attempt, courseRecord] = await Promise.all([
-    prisma.quizAttempt.create({
-      data: {
-        userId: session.user.id,
-        quizId,
-        score,
-        passed,
-        answers: {
-          create: answers.map((a) => ({ questionId: a.questionId, optionId: a.optionId })),
-        },
+  const attempt = await prisma.quizAttempt.create({
+    data: {
+      userId: session.user.id,
+      quizId,
+      score,
+      passed,
+      answers: {
+        create: answers.map((a) => ({ questionId: a.questionId, optionId: a.optionId })),
       },
-    }),
-    prisma.course.findFirst({
-      where: { slug: courseSlug },
-      select: { id: true },
-    }),
-  ])
+    },
+  })
 
-  if (passed && courseRecord) {
-    await maybeIssueCertificate(session.user.id, courseRecord.id)
+  if (passed) {
+    await maybeIssueCertificate(session.user.id, enrollment.courseId)
   }
 
   redirect(`/learn/${courseSlug}/quiz/${quizId}?attempt=${attempt.id}`)

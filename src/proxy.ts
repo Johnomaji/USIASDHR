@@ -10,7 +10,7 @@ export const proxy = auth((req) => {
   if (pathname === '/login' || pathname === '/register') {
     if (req.auth) {
       if (role === 'ADMIN') return NextResponse.redirect(new URL('/admin', req.nextUrl))
-      if (role === 'INSTRUCTOR') return NextResponse.redirect(new URL('/instructor', req.nextUrl))
+      // Instructors have no area of their own yet, so they share the learner dashboard.
       return NextResponse.redirect(new URL('/dashboard', req.nextUrl))
     }
     return

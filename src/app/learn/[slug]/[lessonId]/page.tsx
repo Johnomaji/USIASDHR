@@ -7,6 +7,7 @@ import { verifySession } from '@/lib/dal'
 import { prisma } from '@/lib/prisma'
 import { markLessonComplete } from '@/actions/progress'
 import CourseNav from '@/components/CourseNav'
+import PendingSubmitButton from '@/components/PendingSubmitButton'
 
 type Props = {
   params: Promise<{ slug: string; lessonId: string }>
@@ -61,8 +62,10 @@ export default async function LessonPage({ params }: Props) {
         },
       },
     }),
-    prisma.lesson.findUnique({
-      where: { id: lessonId },
+    // Scoped to this course: enrollment is checked against the slug, so an
+    // unscoped lookup would serve another course's lesson to anyone enrolled here.
+    prisma.lesson.findFirst({
+      where: { id: lessonId, module: { course: { slug, published: true } } },
       select: { id: true, title: true, content: true, videoUrl: true, moduleId: true },
     }),
   ])
@@ -242,12 +245,12 @@ export default async function LessonPage({ params }: Props) {
                 <input type="hidden" name="lessonId" value={lesson.id} />
                 <input type="hidden" name="courseSlug" value={slug} />
                 <input type="hidden" name="nextHref" value={nextHref} />
-                <button
-                  type="submit"
+                <PendingSubmitButton
+                  pendingText="Saving…"
                   className="inline-flex items-center px-5 py-2.5 rounded-lg bg-primary-600 text-white text-sm font-semibold hover:bg-primary-700 transition-colors"
                 >
                   {nextLabel}
-                </button>
+                </PendingSubmitButton>
               </form>
             )}
           </footer>

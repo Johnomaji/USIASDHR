@@ -16,7 +16,7 @@ const levelLabel: Record<CourseLevel, string> = {
 
 type Props = {
   params: Promise<{ slug: string }>
-  searchParams: Promise<{ payment?: string }>
+  searchParams: Promise<{ payment?: string; coupon?: string }>
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -39,7 +39,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function CourseDetailPage({ params, searchParams }: Props) {
   const { slug } = await params
-  const { payment } = await searchParams
+  const { payment, coupon } = await searchParams
 
   const [course, session] = await Promise.all([
     prisma.course.findFirst({
@@ -128,6 +128,20 @@ export default async function CourseDetailPage({ params, searchParams }: Props) 
       {(payment === 'error' || payment === 'pending') && (
         <div role="alert" className="mb-6 rounded-lg bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-800">
           Something went wrong with your payment. Please try again or contact support.
+        </div>
+      )}
+      {/* Set by the Flutterwave callback when the provider reports the charge did not go through. */}
+      {payment === 'failed' && (
+        <div role="alert" className="mb-6 rounded-lg bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-800">
+          Your payment did not go through, and you have not been enrolled. If money left your
+          account, it will be refunded by your bank or card provider. You can try again below.
+        </div>
+      )}
+      {/* Set by checkout when a coupon lapsed between preview and payment. */}
+      {coupon === 'invalid' && (
+        <div role="alert" className="mb-6 rounded-lg bg-amber-50 border border-amber-200 px-4 py-3 text-sm text-amber-800">
+          That coupon code is no longer valid, so you have not been charged. You can pay the full
+          price below or try a different code.
         </div>
       )}
 

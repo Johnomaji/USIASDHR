@@ -19,7 +19,10 @@ export default async function AdminDashboardPage() {
       prisma.user.count(),
       prisma.enrollment.count(),
       prisma.course.count({ where: { published: true } }),
-      prisma.payment.aggregate({
+      // Naira (Flutterwave) and dollar (Stripe) payments are summed separately:
+      // adding them together would count each dollar as one naira.
+      prisma.payment.groupBy({
+        by: ['currency'],
         where: { status: 'COMPLETED' },
         _sum: { amount: true },
       }),
@@ -36,7 +39,17 @@ export default async function AdminDashboardPage() {
       }),
     ])
 
-  const revenue = revenueResult._sum.amount ? Number(revenueResult._sum.amount) : 0
+  const revenueIn = (currency: string) =>
+    Number(revenueResult.find((r) => r.currency === currency)?._sum.amount ?? 0)
+  const ngn = revenueIn('NGN')
+  const usd = revenueIn('USD')
+  const revenue = [
+    ngn > 0 && `₦${ngn.toLocaleString('en-NG', { maximumFractionDigits: 2 })}`,
+    usd > 0 &&
+      `$${usd.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+  ]
+    .filter(Boolean)
+    .join(' + ')
 
   return (
     <div>
@@ -46,10 +59,7 @@ export default async function AdminDashboardPage() {
         <StatCard label="Registered users" value={userCount} />
         <StatCard label="Total enrollments" value={enrollmentCount} />
         <StatCard label="Published courses" value={courseCount} />
-        <StatCard
-          label="Revenue (NGN)"
-          value={revenue > 0 ? `₦${revenue.toLocaleString('en-NG')}` : '—'}
-        />
+        <StatCard label="Revenue" value={revenue || '—'} />
       </div>
 
       <h2 className="text-base font-semibold text-slate-900 mb-3">Recent enrollments</h2>

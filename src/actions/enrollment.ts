@@ -11,11 +11,20 @@ export async function enrollInCourse(formData: FormData) {
 
   if (!courseId || !slug) return
 
+  // The course id comes from the form, so anyone can send a paid course's id
+  // here. Only free, published courses may be joined without paying.
+  const course = await prisma.course.findUnique({
+    where: { id: courseId, published: true },
+    select: { slug: true, isFree: true, price: true },
+  })
+  if (!course) redirect('/courses')
+  if (!course.isFree && course.price) redirect(`/courses/${course.slug}`)
+
   await prisma.enrollment.upsert({
     where: { userId_courseId: { userId: session.user.id, courseId } },
     update: {},
     create: { userId: session.user.id, courseId },
   })
 
-  redirect(`/learn/${slug}`)
+  redirect(`/learn/${course.slug}`)
 }

@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import Link from 'next/link'
 import { prisma } from '@/lib/prisma'
 import CourseCard from '@/components/CourseCard'
 import type { CourseLevel } from '@prisma/client'
@@ -133,12 +134,12 @@ export default async function CoursesPage({ searchParams }: Props) {
               Apply
             </button>
             {hasFilters && (
-              <a
+              <Link
                 href="/courses"
                 className="px-5 py-2 rounded-lg border border-slate-300 text-slate-700 text-sm font-medium hover:bg-slate-50 transition-colors"
               >
                 Clear
-              </a>
+              </Link>
             )}
           </div>
         </div>
@@ -148,12 +149,12 @@ export default async function CoursesPage({ searchParams }: Props) {
         <div className="text-center py-20">
           <p className="text-slate-600 text-lg">No courses found.</p>
           {hasFilters && (
-            <a
+            <Link
               href="/courses"
               className="mt-4 inline-block text-primary-700 hover:text-primary-800 font-medium"
             >
               Clear all filters
-            </a>
+            </Link>
           )}
         </div>
       ) : (

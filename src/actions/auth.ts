@@ -4,16 +4,30 @@ import { signIn, signOut } from '@/auth'
 import { prisma } from '@/lib/prisma'
 import bcrypt from 'bcryptjs'
 import { z } from 'zod'
-import { AuthError } from 'next-auth'
+import { AuthError, CredentialsSignin } from 'next-auth'
 import { randomBytes } from 'crypto'
+import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { sendPasswordResetEmail } from '@/lib/email'
+import { clientIp, consume } from '@/lib/rate-limit'
+
+const INVALID_EMAIL = 'Please enter a valid email address.'
+
+/**
+ * Emails are stored and looked up lowercased. Phones capitalise the first
+ * letter, so without this "John@…" and "john@…" would be different accounts.
+ */
+const emailField = z
+  .string({ error: INVALID_EMAIL })
+  .trim()
+  .toLowerCase()
+  .pipe(z.email({ error: INVALID_EMAIL }))
 
 // ── Register ─────────────────────────────────────────────────────────────────
 
 const registerSchema = z.object({
   name: z.string().min(2, { error: 'Name must be at least 2 characters.' }).trim(),
-  email: z.email({ error: 'Please enter a valid email address.' }),
+  email: emailField,
   password: z
     .string()
     .min(8, { error: 'Password must be at least 8 characters.' })
@@ -67,7 +81,7 @@ export async function register(
 // ── Login ─────────────────────────────────────────────────────────────────────
 
 const loginSchema = z.object({
-  email: z.email({ error: 'Please enter a valid email address.' }),
+  email: emailField,
   password: z.string().min(1, { error: 'Password is required.' }),
 })
 
@@ -91,14 +105,24 @@ export async function login(
     return { errors: result.error.flatten().fieldErrors }
   }
 
+  // Choose the landing page up front: signIn redirects as soon as it succeeds.
+  // Only used after the password checks out, so it reveals nothing on failure.
+  const account = await prisma.user.findUnique({
+    where: { email: result.data.email },
+    select: { role: true },
+  })
+
   try {
     await signIn('credentials', {
       email: result.data.email,
       password: result.data.password,
-      redirectTo: '/dashboard',
+      redirectTo: account?.role === 'ADMIN' ? '/admin' : '/dashboard',
     })
   } catch (error) {
     if (error instanceof AuthError) {
+      if (error instanceof CredentialsSignin && error.code === 'rate_limited') {
+        return { error: 'Too many failed sign-in attempts. Please wait 15 minutes and try again.' }
+      }
       switch (error.type) {
         case 'CredentialsSignin':
           return { error: 'Invalid email or password. Please try again.' }
@@ -124,16 +148,29 @@ export async function forgotPassword(
   _prevState: ForgotPasswordState,
   formData: FormData,
 ): Promise<ForgotPasswordState> {
-  const email = (formData.get('email') as string)?.trim().toLowerCase()
+  const parsed = emailField.safeParse(formData.get('email'))
+  if (!parsed.success) return { error: 'Enter a valid email address.' }
+  const email = parsed.data
 
-  if (!email || !z.email().safeParse(email).success) {
-    return { error: 'Enter a valid email address.' }
+  // Each request can send an email, so cap how many one client can trigger.
+  const ip = clientIp(await headers())
+  if (!consume(`reset:ip:${ip}`, 5, 15 * 60 * 1000)) {
+    return { error: 'Too many reset requests. Please wait a few minutes and try again.' }
   }
 
   const user = await prisma.user.findUnique({ where: { email }, select: { id: true } })
 
   // Always return success — never reveal whether the email exists
   if (!user) return { success: true }
+
+  // One email per address every two minutes, however many clients ask. Checked
+  // against the database so it holds across server instances. Reports success
+  // so the throttle cannot be used to tell which addresses have accounts.
+  const recent = await prisma.passwordResetToken.findFirst({
+    where: { userId: user.id, createdAt: { gt: new Date(Date.now() - 2 * 60 * 1000) } },
+    select: { id: true },
+  })
+  if (recent) return { success: true }
 
   await prisma.passwordResetToken.deleteMany({ where: { userId: user.id } })
 

@@ -2,7 +2,15 @@ import { prisma } from '@/lib/prisma'
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
 import type { Metadata } from 'next'
-import { createModule, createLesson, createQuiz } from '@/actions/admin'
+import {
+  createModule,
+  createLesson,
+  createQuiz,
+  renameModule,
+  deleteModule,
+  deleteLesson,
+} from '@/actions/admin'
+import ConfirmSubmitButton from '@/components/ConfirmSubmitButton'
 
 type Props = { params: Promise<{ id: string }> }
 
@@ -106,10 +114,51 @@ export default async function CourseLessonsPage({ params }: Props) {
         {course.modules.map((mod) => (
           <div key={mod.id} className="bg-white border border-slate-200 rounded-xl overflow-hidden">
             {/* Module header */}
-            <div className="px-5 py-3 bg-slate-50 border-b border-slate-200">
-              <h2 className="text-sm font-semibold text-slate-700">
+            <div className="flex items-center justify-between gap-3 px-5 py-3 bg-slate-50 border-b border-slate-200">
+              <h2 className="text-sm font-semibold text-slate-700 min-w-0">
                 Module {mod.order}: {mod.title}
               </h2>
+              <div className="flex items-center gap-3 shrink-0">
+                <details className="relative">
+                  <summary className="text-xs font-medium text-primary-700 hover:text-primary-800 cursor-pointer select-none list-none [&::-webkit-details-marker]:hidden">
+                    Rename
+                  </summary>
+                  <form
+                    action={renameModule}
+                    className="absolute right-0 top-full mt-2 z-10 flex items-center gap-2 w-80 p-3 bg-white border border-slate-200 rounded-lg shadow-lg"
+                  >
+                    <input type="hidden" name="courseId" value={id} />
+                    <input type="hidden" name="moduleId" value={mod.id} />
+                    <label htmlFor={`module-title-${mod.id}`} className="sr-only">
+                      Module title
+                    </label>
+                    <input
+                      id={`module-title-${mod.id}`}
+                      type="text"
+                      name="title"
+                      required
+                      defaultValue={mod.title}
+                      className={`${inputClass} flex-1 min-w-0`}
+                    />
+                    <button
+                      type="submit"
+                      className="px-3 py-2 bg-primary-600 text-white text-xs font-semibold rounded-lg hover:bg-primary-700 transition-colors"
+                    >
+                      Save
+                    </button>
+                  </form>
+                </details>
+                <form action={deleteModule}>
+                  <input type="hidden" name="courseId" value={id} />
+                  <input type="hidden" name="moduleId" value={mod.id} />
+                  <ConfirmSubmitButton
+                    message={`Delete module "${mod.title}" with its ${mod.lessons.length} lesson(s) and ${mod.quizzes.length} quiz(zes)?\n\nLearners' progress and quiz attempts in this module will be removed. This cannot be undone.`}
+                    className="text-xs font-medium text-red-600 hover:text-red-700"
+                  >
+                    Delete
+                  </ConfirmSubmitButton>
+                </form>
+              </div>
             </div>
 
             <table className="w-full text-sm">
@@ -131,12 +180,24 @@ export default async function CourseLessonsPage({ params }: Props) {
                       )}
                     </td>
                     <td className="px-5 py-3 text-right">
-                      <Link
-                        href={`/admin/courses/${id}/lessons/${lesson.id}`}
-                        className="text-sm font-medium text-primary-700 hover:text-primary-800 transition-colors"
-                      >
-                        Edit
-                      </Link>
+                      <div className="inline-flex items-center gap-4">
+                        <Link
+                          href={`/admin/courses/${id}/lessons/${lesson.id}`}
+                          className="text-sm font-medium text-primary-700 hover:text-primary-800 transition-colors"
+                        >
+                          Edit
+                        </Link>
+                        <form action={deleteLesson}>
+                          <input type="hidden" name="courseId" value={id} />
+                          <input type="hidden" name="lessonId" value={lesson.id} />
+                          <ConfirmSubmitButton
+                            message={`Delete lesson "${lesson.title}"?\n\nLearners' progress on this lesson will be removed. This cannot be undone.`}
+                            className="text-sm font-medium text-red-600 hover:text-red-700"
+                          >
+                            Delete
+                          </ConfirmSubmitButton>
+                        </form>
+                      </div>
                     </td>
                   </tr>
                 ))}

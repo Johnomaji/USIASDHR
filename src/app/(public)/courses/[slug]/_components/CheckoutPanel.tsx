@@ -115,7 +115,7 @@ export default function CheckoutPanel({ courseId, priceNgn, priceUsd, compareAtN
             <span className="text-red-600">{preview.error}</span>
           ) : applied ? (
             <span className="text-emerald-700">
-              Coupon {applied.code} applied — you save ${priceUsd - applied.finalUsd}.
+              Coupon {applied.code} applied — you save {ngn(priceNgn - applied.finalNgn)}.
             </span>
           ) : null}
         </p>

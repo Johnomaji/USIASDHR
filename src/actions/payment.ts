@@ -30,6 +30,42 @@ async function enrollFree(userId: string, courseId: string, slug: string) {
 }
 
 /**
+ * Enrolls through a 100%-off coupon. No payment row is written, so this does
+ * what fulfillPayment does for paid checkouts: burns one redemption, but only
+ * if the coupon still has one left. Both happen in one transaction, so a
+ * coupon at its limit enrolls nobody, and a double submit burns at most one.
+ * Returns false when the coupon ran out between preview and submit.
+ */
+async function redeemFullDiscount(userId: string, courseId: string, couponId: string) {
+  try {
+    await prisma.$transaction(async (tx) => {
+      // Throws P2002 if already enrolled (e.g. a double submit), rolling back.
+      await tx.enrollment.create({ data: { userId, courseId } })
+      const { count } = await tx.coupon.updateMany({
+        where: {
+          id: couponId,
+          active: true,
+          OR: [
+            { maxRedemptions: null },
+            { redemptions: { lt: tx.coupon.fields.maxRedemptions } },
+          ],
+        },
+        data: { redemptions: { increment: 1 } },
+      })
+      if (count === 0) throw new CouponExhausted()
+    })
+    return true
+  } catch (error) {
+    if (error instanceof CouponExhausted) return false
+    // Already enrolled: the first submit did the work, so just let them in.
+    if ((error as { code?: string }).code === 'P2002') return true
+    throw error
+  }
+}
+
+class CouponExhausted extends Error {}
+
+/**
  * Resolves the course and re-checks any coupon server-side. Returns only when
  * the caller should proceed to a paid checkout; every other path redirects.
  */
@@ -69,8 +105,9 @@ async function resolvePaidCheckout(formData: FormData) {
   }
 
   // A full discount leaves nothing to charge, so skip the provider entirely.
-  if (price <= 0) {
-    await enrollFree(session.user.id, course.id, course.slug)
+  if (price <= 0 && couponId) {
+    const redeemed = await redeemFullDiscount(session.user.id, course.id, couponId)
+    redirect(redeemed ? `/learn/${course.slug}` : `/courses/${course.slug}?coupon=invalid`)
   }
 
   if (price < MIN_CHARGE_NGN) price = MIN_CHARGE_NGN

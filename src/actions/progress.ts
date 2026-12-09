@@ -2,7 +2,7 @@
 
 import { verifySession } from '@/lib/dal'
 import { prisma } from '@/lib/prisma'
-import { maybeIssueCertificate } from '@/lib/certificate'
+import { refreshEnrollment } from '@/lib/progress'
 import { redirect } from 'next/navigation'
 
 export async function markLessonComplete(formData: FormData) {
@@ -19,6 +19,14 @@ export async function markLessonComplete(formData: FormData) {
   })
   if (!enrollment) redirect('/dashboard')
 
+  // The lesson id comes from the form: make sure it belongs to the course the
+  // learner is enrolled in, so progress can't be recorded on other courses.
+  const lesson = await prisma.lesson.findFirst({
+    where: { id: lessonId, module: { courseId: enrollment.courseId } },
+    select: { id: true },
+  })
+  if (!lesson) redirect(`/learn/${courseSlug}`)
+
   await prisma.lessonProgress.upsert({
     where: { userId_lessonId: { userId: session.user.id, lessonId } },
     update: { completed: true, completedAt: new Date() },
@@ -31,28 +39,11 @@ export async function markLessonComplete(formData: FormData) {
     },
   })
 
-  const [totalLessons, completedLessons] = await Promise.all([
-    prisma.lesson.count({ where: { module: { courseId: enrollment.courseId } } }),
-    prisma.lessonProgress.count({
-      where: {
-        userId: session.user.id,
-        completed: true,
-        lesson: { module: { courseId: enrollment.courseId } },
-      },
-    }),
-  ])
-
-  const newProgress = totalLessons > 0 ? (completedLessons / totalLessons) * 100 : 0
-
-  await prisma.enrollment.update({
-    where: { id: enrollment.id },
-    data: {
-      progress: newProgress,
-      ...(completedLessons >= totalLessons ? { completedAt: new Date() } : {}),
-    },
+  await refreshEnrollment({
+    id: enrollment.id,
+    userId: session.user.id,
+    courseId: enrollment.courseId,
   })
-
-  await maybeIssueCertificate(session.user.id, enrollment.courseId)
 
   // Only allow redirects to internal /learn/* paths to prevent open redirect
   const safeHref = nextHref?.startsWith('/learn/') ? nextHref : null

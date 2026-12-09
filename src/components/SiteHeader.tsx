@@ -6,12 +6,8 @@ import MobileMenu from './MobileMenu'
 export default async function SiteHeader() {
   const session = await getSession()
 
-  const dashboardHref =
-    session?.user?.role === 'ADMIN'
-      ? '/admin'
-      : session?.user?.role === 'INSTRUCTOR'
-        ? '/instructor'
-        : '/dashboard'
+  // Instructors have no area of their own yet, so they share the learner dashboard.
+  const dashboardHref = session?.user?.role === 'ADMIN' ? '/admin' : '/dashboard'
 
   return (
     <header className="bg-white border-b border-slate-200 sticky top-0 z-40">

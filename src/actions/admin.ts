@@ -2,10 +2,31 @@
 
 import { verifyRole } from '@/lib/dal'
 import { prisma } from '@/lib/prisma'
+import { refreshCourseEnrollments } from '@/lib/progress'
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
+import type { Role } from '@prisma/client'
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
+
+/** Every page that shows a course's modules and lessons. */
+function revalidateCourseContent(courseId: string) {
+  revalidatePath(`/admin/courses/${courseId}/lessons`)
+  revalidatePath('/courses', 'layout')
+  revalidatePath('/learn', 'layout')
+}
+
+/**
+ * Cover images must be files in /public (e.g. /courses/foo.webp). next.config
+ * allows no remote image hosts, so a full URL would make next/image throw and
+ * break every page that shows the course card.
+ */
+const COVER_IMAGE_ERROR =
+  'Use a path to a file in the public folder, such as /courses/my-course.webp. Outside links are not supported.'
+
+function isLocalImagePath(path: string) {
+  return path.startsWith('/') && !path.startsWith('//') && !path.includes('\\')
+}
 
 function slugify(text: string): string {
   return text
@@ -58,6 +79,7 @@ export async function updateCourseDisplay(
   const sortOrder = Number.parseInt(formData.get('sortOrder') as string, 10)
 
   if (!Number.isFinite(sortOrder)) return { error: 'Display order must be a whole number.' }
+  if (coverImage && !isLocalImagePath(coverImage)) return { error: COVER_IMAGE_ERROR }
 
   await prisma.course.update({
     where: { id: courseId },
@@ -85,6 +107,7 @@ type CourseFieldErrors = {
   category?: string[]
   instructorId?: string[]
   price?: string[]
+  coverImage?: string[]
 }
 
 type CourseFormState = { errors?: CourseFieldErrors; error?: string } | null | undefined
@@ -111,6 +134,7 @@ export async function createCourse(
   if (!category) errors.category = ['Category is required.']
   if (!instructorId) errors.instructorId = ['Instructor is required.']
   if (!isFree && (!priceRaw || parseFloat(priceRaw) <= 0)) errors.price = ['Enter a valid price.']
+  if (coverImage && !isLocalImagePath(coverImage)) errors.coverImage = [COVER_IMAGE_ERROR]
   if (Object.keys(errors).length > 0) return { errors }
 
   const price = !isFree && priceRaw ? parseFloat(priceRaw) : null
@@ -164,6 +188,59 @@ export async function createModule(formData: FormData) {
   redirect(`/admin/courses/${courseId}/lessons`)
 }
 
+export async function renameModule(formData: FormData) {
+  await verifyRole(['ADMIN'])
+
+  const moduleId = formData.get('moduleId') as string
+  const courseId = formData.get('courseId') as string
+  const title = (formData.get('title') as string)?.trim()
+  if (!moduleId || !courseId || !title) return
+
+  await prisma.module.updateMany({ where: { id: moduleId, courseId }, data: { title } })
+
+  revalidateCourseContent(courseId)
+  redirect(`/admin/courses/${courseId}/lessons`)
+}
+
+export async function deleteModule(formData: FormData) {
+  await verifyRole(['ADMIN'])
+
+  const moduleId = formData.get('moduleId') as string
+  const courseId = formData.get('courseId') as string
+  if (!moduleId || !courseId) return
+
+  const mod = await prisma.module.findFirst({
+    where: { id: moduleId, courseId },
+    select: { id: true },
+  })
+  if (!mod) return
+
+  await prisma.$transaction(async (tx) => {
+    // Neither LessonProgress nor QuizAttempt cascades from its parent, so they
+    // must go first. Attempt answers cascade from the attempt.
+    await tx.lessonProgress.deleteMany({ where: { lesson: { moduleId } } })
+    await tx.quizAttempt.deleteMany({ where: { quiz: { moduleId } } })
+    // Cascades to lessons (and their attachments) and quizzes (questions, options).
+    await tx.module.delete({ where: { id: moduleId } })
+
+    // Close the gap so learners don't see "Module 1, Module 3".
+    const remaining = await tx.module.findMany({
+      where: { courseId },
+      orderBy: { order: 'asc' },
+      select: { id: true, order: true },
+    })
+    for (const [index, m] of remaining.entries()) {
+      if (m.order !== index + 1) {
+        await tx.module.update({ where: { id: m.id }, data: { order: index + 1 } })
+      }
+    }
+  })
+
+  await refreshCourseEnrollments(courseId)
+  revalidateCourseContent(courseId)
+  redirect(`/admin/courses/${courseId}/lessons`)
+}
+
 // ── Lesson ────────────────────────────────────────────────────────────────────
 
 export async function createLesson(formData: FormData) {
@@ -208,6 +285,43 @@ export async function updateLesson(
   revalidatePath(`/admin/courses/${courseId}/lessons`)
   revalidatePath('/learn', 'layout')
 
+  redirect(`/admin/courses/${courseId}/lessons`)
+}
+
+export async function deleteLesson(formData: FormData) {
+  await verifyRole(['ADMIN'])
+
+  const lessonId = formData.get('lessonId') as string
+  const courseId = formData.get('courseId') as string
+  if (!lessonId || !courseId) return
+
+  const lesson = await prisma.lesson.findFirst({
+    where: { id: lessonId, module: { courseId } },
+    select: { moduleId: true },
+  })
+  if (!lesson) return
+
+  await prisma.$transaction(async (tx) => {
+    // LessonProgress has no cascade from Lesson, so a lesson anyone has
+    // completed cannot be deleted until its progress rows are gone.
+    await tx.lessonProgress.deleteMany({ where: { lessonId } })
+    await tx.lesson.delete({ where: { id: lessonId } }) // attachments cascade
+
+    const remaining = await tx.lesson.findMany({
+      where: { moduleId: lesson.moduleId },
+      orderBy: { order: 'asc' },
+      select: { id: true, order: true },
+    })
+    for (const [index, l] of remaining.entries()) {
+      if (l.order !== index + 1) {
+        await tx.lesson.update({ where: { id: l.id }, data: { order: index + 1 } })
+      }
+    }
+  })
+
+  // Progress percentages were computed against the old lesson count.
+  await refreshCourseEnrollments(courseId)
+  revalidateCourseContent(courseId)
   redirect(`/admin/courses/${courseId}/lessons`)
 }
 
@@ -257,7 +371,13 @@ export async function deleteQuiz(formData: FormData) {
   const quizId = formData.get('quizId') as string
   const courseId = formData.get('courseId') as string
 
-  await prisma.quiz.delete({ where: { id: quizId } })
+  // QuizAttempt does not cascade from Quiz, so a quiz anyone has taken cannot
+  // be deleted until its attempts are gone (their answers cascade).
+  await prisma.$transaction([
+    prisma.quizAttempt.deleteMany({ where: { quizId } }),
+    prisma.quiz.delete({ where: { id: quizId } }),
+  ])
+  await refreshCourseEnrollments(courseId)
 
   revalidatePath(`/admin/courses/${courseId}/lessons`)
   redirect(`/admin/courses/${courseId}/lessons`)
@@ -308,7 +428,11 @@ export async function deleteQuestion(formData: FormData) {
   const quizId = formData.get('quizId') as string
   const courseId = formData.get('courseId') as string
 
-  await prisma.question.delete({ where: { id: questionId } })
+  // Learners' recorded answers block the delete; scores already given stand.
+  await prisma.$transaction([
+    prisma.quizAttemptAnswer.deleteMany({ where: { questionId } }),
+    prisma.question.delete({ where: { id: questionId } }),
+  ])
 
   revalidatePath(`/admin/courses/${courseId}/quizzes/${quizId}`)
   redirect(`/admin/courses/${courseId}/quizzes/${quizId}`)
@@ -374,7 +498,11 @@ export async function deleteOption(formData: FormData) {
   const quizId = formData.get('quizId') as string
   const courseId = formData.get('courseId') as string
 
-  await prisma.questionOption.delete({ where: { id: optionId } })
+  // Learners' recorded answers block the delete; scores already given stand.
+  await prisma.$transaction([
+    prisma.quizAttemptAnswer.deleteMany({ where: { optionId } }),
+    prisma.questionOption.delete({ where: { id: optionId } }),
+  ])
 
   revalidatePath(`/admin/courses/${courseId}/quizzes/${quizId}/questions/${questionId}`)
   redirect(`/admin/courses/${courseId}/quizzes/${quizId}/questions/${questionId}`)
@@ -401,4 +529,25 @@ export async function setCorrectOption(formData: FormData) {
 
   revalidatePath(`/admin/courses/${courseId}/quizzes/${quizId}/questions/${questionId}`)
   redirect(`/admin/courses/${courseId}/quizzes/${quizId}/questions/${questionId}`)
+}
+
+// ── Users ─────────────────────────────────────────────────────────────────────
+
+const ROLES: Role[] = ['STUDENT', 'INSTRUCTOR', 'ADMIN']
+
+export async function updateUserRole(formData: FormData) {
+  const session = await verifyRole(['ADMIN'])
+
+  const userId = formData.get('userId') as string
+  const role = formData.get('role') as Role
+  if (!userId || !ROLES.includes(role)) return
+
+  // Admins cannot change their own role, so whoever is acting always keeps
+  // admin access and the site can never be left with no admin at all.
+  if (userId === session.user.id) return
+
+  await prisma.user.update({ where: { id: userId }, data: { role } })
+
+  revalidatePath('/admin/users')
+  revalidatePath('/admin/courses/new') // instructor picker lists INSTRUCTOR users
 }

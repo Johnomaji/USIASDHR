@@ -56,20 +56,22 @@ export default function NewCourseForm({ instructors }: Props) {
       {/* Cover image */}
       <div>
         <label htmlFor="coverImage" className="block text-sm font-semibold text-slate-700 mb-1.5">
-          Cover image URL{' '}
+          Cover image{' '}
           <span className="font-normal text-slate-400">(optional)</span>
         </label>
         <input
           id="coverImage"
-          type="url"
+          type="text"
           name="coverImage"
           disabled={pending}
-          placeholder="https://example.com/image.jpg"
+          placeholder="/courses/my-course.webp"
+          aria-invalid={!!state?.errors?.coverImage}
           className={inputClass}
         />
         <p className="mt-1.5 text-xs text-slate-400">
-          Paste a direct image URL. Shown on course cards and the detail page.
+          Path to an image in the public folder. Shown on course cards and the detail page.
         </p>
+        {fieldError(state?.errors?.coverImage)}
       </div>
 
       {/* Category + Level */}

@@ -29,8 +29,7 @@ export default function DisplayForm({ courseId, initialCoverImage, initialSortOr
           className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
         />
         <p className="mt-1.5 text-xs text-slate-400">
-          Path to a file in the public folder, or a full https:// URL. Leave blank for the default
-          gradient.
+          Path to a file in the public folder. Leave blank for the default gradient.
         </p>
       </div>
 

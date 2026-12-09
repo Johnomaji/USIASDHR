@@ -5,6 +5,7 @@ import { verifySession } from '@/lib/dal'
 import { prisma } from '@/lib/prisma'
 import { submitQuiz } from '@/actions/quiz'
 import CourseNav from '@/components/CourseNav'
+import PendingSubmitButton from '@/components/PendingSubmitButton'
 
 type Props = {
   params: Promise<{ slug: string; quizId: string }>
@@ -74,7 +75,7 @@ export default async function QuizPage({ params, searchParams }: Props) {
   // ── Results view ────────────────────────────────────────────────────────────
   if (attemptId) {
     const attempt = await prisma.quizAttempt.findFirst({
-      where: { id: attemptId, userId: session.user.id, quizId },
+      where: { id: attemptId, userId: session.user.id, quizId, quiz: { module: { courseId: course.id } } },
       select: {
         score: true,
         passed: true,
@@ -270,8 +271,9 @@ export default async function QuizPage({ params, searchParams }: Props) {
   }
 
   // ── Quiz form view ────────────────────────────────────────────────────────
-  const quiz = await prisma.quiz.findUnique({
-    where: { id: quizId },
+  // Scoped to this course, which is the one whose enrollment was checked above.
+  const quiz = await prisma.quiz.findFirst({
+    where: { id: quizId, module: { courseId: course.id } },
     select: {
       id: true,
       title: true,
@@ -380,12 +382,12 @@ export default async function QuizPage({ params, searchParams }: Props) {
             ))}
           </ol>
 
-          <button
-            type="submit"
+          <PendingSubmitButton
+            pendingText="Scoring your answers…"
             className="w-full sm:w-auto inline-flex items-center justify-center px-8 py-3 rounded-lg bg-primary-600 text-white font-semibold hover:bg-primary-700 transition-colors"
           >
             Submit quiz
-          </button>
+          </PendingSubmitButton>
         </form>
       )}
     </QuizShell>
