@@ -551,3 +551,42 @@ export async function updateUserRole(formData: FormData) {
   revalidatePath('/admin/users')
   revalidatePath('/admin/courses/new') // instructor picker lists INSTRUCTOR users
 }
+
+export async function deleteUser(formData: FormData) {
+  const session = await verifyRole(['ADMIN'])
+
+  const userId = formData.get('userId') as string
+  if (!userId || userId === session.user.id) return
+
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: {
+      _count: {
+        select: {
+          courses: true,
+          payments: { where: { status: 'COMPLETED' } },
+        },
+      },
+    },
+  })
+  // Course.instructorId is NOT NULL, and completed payments are the money
+  // record — neither may disappear with a user. The page hides Delete for these.
+  if (!user || user._count.courses > 0 || user._count.payments > 0) return
+
+  await prisma.$transaction([
+    // LessonProgress references Enrollment without a cascade — must go first
+    prisma.lessonProgress.deleteMany({ where: { userId } }),
+    prisma.enrollment.deleteMany({ where: { userId } }),
+    prisma.certificate.deleteMany({ where: { userId } }),
+    // QuizAttemptAnswer cascades from QuizAttempt
+    prisma.quizAttempt.deleteMany({ where: { userId } }),
+    // Only PENDING / FAILED payments can be left at this point
+    prisma.payment.deleteMany({ where: { userId } }),
+    prisma.module.updateMany({ where: { instructorId: userId }, data: { instructorId: null } }),
+    // PasswordResetToken cascades from User
+    prisma.user.delete({ where: { id: userId } }),
+  ])
+
+  revalidatePath('/admin/users')
+  revalidatePath('/admin/courses/new')
+}

@@ -1,6 +1,6 @@
 import { prisma } from '@/lib/prisma'
 import { verifyRole } from '@/lib/dal'
-import { updateUserRole } from '@/actions/admin'
+import { deleteUser, updateUserRole } from '@/actions/admin'
 import ConfirmSubmitButton from '@/components/ConfirmSubmitButton'
 import type { Metadata } from 'next'
 
@@ -25,7 +25,13 @@ export default async function AdminUsersPage() {
       email: true,
       role: true,
       createdAt: true,
-      _count: { select: { enrollments: true } },
+      _count: {
+        select: {
+          enrollments: true,
+          courses: true,
+          payments: { where: { status: 'COMPLETED' } },
+        },
+      },
     },
   })
 
@@ -46,12 +52,15 @@ export default async function AdminUsersPage() {
               <th className="text-left px-5 py-3 font-semibold text-slate-600">Change role</th>
               <th className="text-left px-5 py-3 font-semibold text-slate-600">Enrollments</th>
               <th className="text-left px-5 py-3 font-semibold text-slate-600">Joined</th>
+              <th className="text-left px-5 py-3 font-semibold text-slate-600">
+                <span className="sr-only">Delete</span>
+              </th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
             {users.length === 0 ? (
               <tr>
-                <td colSpan={6} className="px-5 py-8 text-center text-slate-400">
+                <td colSpan={7} className="px-5 py-8 text-center text-slate-400">
                   No users yet.
                 </td>
               </tr>
@@ -104,6 +113,23 @@ export default async function AdminUsersPage() {
                       month: 'short',
                       year: 'numeric',
                     })}
+                  </td>
+                  <td className="px-5 py-3 whitespace-nowrap">
+                    {user.id === session.user.id ? null : user._count.courses > 0 ? (
+                      <span className="text-xs text-slate-400">Teaches courses</span>
+                    ) : user._count.payments > 0 ? (
+                      <span className="text-xs text-slate-400">Has paid</span>
+                    ) : (
+                      <form action={deleteUser}>
+                        <input type="hidden" name="userId" value={user.id} />
+                        <ConfirmSubmitButton
+                          message={`Delete ${user.name} (${user.email})?\n\nTheir account, enrollments and progress will be removed for good. This cannot be undone.`}
+                          className="text-xs font-semibold text-red-600 hover:text-red-700"
+                        >
+                          Delete
+                        </ConfirmSubmitButton>
+                      </form>
+                    )}
                   </td>
                 </tr>
               ))

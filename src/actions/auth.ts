@@ -10,6 +10,7 @@ import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { sendPasswordResetEmail } from '@/lib/email'
 import { clientIp, consume } from '@/lib/rate-limit'
+import { verifyTurnstile } from '@/lib/turnstile'
 
 const INVALID_EMAIL = 'Please enter a valid email address.'
 
@@ -57,6 +58,19 @@ export async function register(
   }
 
   const { name, email, password } = result.data
+
+  // Hidden from people, so only bots fill it. Pretend it worked.
+  if (formData.get('website')) redirect('/')
+
+  const ip = clientIp(await headers())
+  if (!consume(`register:ip:${ip}`, 5, 60 * 60 * 1000)) {
+    return { error: 'Too many accounts created from this network. Please try again in an hour.' }
+  }
+
+  const token = formData.get('cf-turnstile-response')
+  if (!(await verifyTurnstile(typeof token === 'string' ? token : null, ip))) {
+    return { error: 'Please complete the security check and try again.' }
+  }
 
   const existing = await prisma.user.findUnique({ where: { email } })
   if (existing) {

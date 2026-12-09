@@ -4,6 +4,9 @@ import { useActionState } from 'react'
 import { register } from '@/actions/auth'
 import { AlertCircle, Eye, EyeOff, CheckCircle2 } from 'lucide-react'
 import { useState } from 'react'
+import Turnstile from '@/components/Turnstile'
+
+const turnstileSiteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY
 
 const inputClass =
   'w-full px-3 py-2.5 rounded-lg border border-slate-300 text-slate-900 bg-white ' +
@@ -142,6 +145,14 @@ export default function RegisterForm() {
           </p>
         )}
       </div>
+
+      {/* Honeypot: off-screen and skipped by keyboard and screen readers, so only bots fill it */}
+      <div aria-hidden="true" className="absolute -left-[9999px] w-px h-px overflow-hidden">
+        <label htmlFor="website">Website</label>
+        <input id="website" name="website" type="text" tabIndex={-1} autoComplete="off" />
+      </div>
+
+      {turnstileSiteKey && <Turnstile siteKey={turnstileSiteKey} resetKey={state} />}
 
       {/* Submit */}
       <button
