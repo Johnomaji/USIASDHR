@@ -199,7 +199,7 @@ export default async function DashboardPage() {
             {certificates.map((cert) => (
               <li
                 key={cert.id}
-                className="bg-white rounded-xl border border-slate-200 px-6 py-4 flex items-center justify-between gap-4"
+                className="bg-white rounded-xl border border-slate-200 px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4"
               >
                 <div>
                   <p className="font-medium text-slate-900 text-sm">{cert.course.title}</p>
@@ -210,13 +210,30 @@ export default async function DashboardPage() {
                     })}
                   </p>
                 </div>
-                <Link
-                  href={`/verify/${cert.certificateCode}`}
-                  className="text-sm font-medium text-primary-700 hover:text-primary-800 transition-colors shrink-0"
-                  aria-label={`View certificate for ${cert.course.title}`}
-                >
-                  View &rarr;
-                </Link>
+                <div className="flex flex-wrap items-center gap-x-5 gap-y-2 shrink-0 text-sm font-medium">
+                  <Link
+                    href={`/dashboard/certificates/${cert.certificateCode}/gold`}
+                    className="text-amber-800 hover:text-amber-900 transition-colors"
+                    aria-label={`Request a gold-stamped copy of the certificate for ${cert.course.title}`}
+                  >
+                    Request gold copy
+                  </Link>
+                  <a
+                    href={`/verify/${cert.certificateCode}/pdf`}
+                    download
+                    className="text-primary-700 hover:text-primary-800 transition-colors"
+                    aria-label={`Download the certificate for ${cert.course.title} as a PDF`}
+                  >
+                    Download PDF
+                  </a>
+                  <Link
+                    href={`/verify/${cert.certificateCode}`}
+                    className="text-primary-700 hover:text-primary-800 transition-colors"
+                    aria-label={`View certificate for ${cert.course.title}`}
+                  >
+                    View &rarr;
+                  </Link>
+                </div>
               </li>
             ))}
           </ul>

@@ -98,7 +98,7 @@ export default async function LessonPage({ params }: Props) {
   const currentModule = course.modules.find((m) => m.id === lesson.moduleId)
 
   // Completion / quiz attempt state for sidebar and footer
-  const [completedRecords, quizAttemptRecords] = await Promise.all([
+  const [completedRecords, quizAttemptRecords, certificate] = await Promise.all([
     prisma.lessonProgress.findMany({
       where: {
         userId: session.user.id,
@@ -113,6 +113,10 @@ export default async function LessonPage({ params }: Props) {
         quiz: { module: { courseId: course.id } },
       },
       select: { quizId: true, passed: true },
+    }),
+    prisma.certificate.findUnique({
+      where: { userId_courseId: { userId: session.user.id, courseId: course.id } },
+      select: { certificateCode: true },
     }),
   ])
 
@@ -231,6 +235,13 @@ export default async function LessonPage({ params }: Props) {
                   aria-label={`Next: ${nextItem.title}`}
                 >
                   {nextItem.type === 'quiz' ? 'Take quiz →' : 'Next lesson →'}
+                </Link>
+              ) : certificate ? (
+                <Link
+                  href={`/verify/${certificate.certificateCode}`}
+                  className="inline-flex items-center px-5 py-2.5 rounded-lg bg-primary-600 text-white text-sm font-semibold hover:bg-primary-700 transition-colors"
+                >
+                  View your certificate →
                 </Link>
               ) : (
                 <Link

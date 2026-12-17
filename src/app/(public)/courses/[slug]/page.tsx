@@ -54,7 +54,7 @@ export default async function CourseDetailPage({ params, searchParams }: Props) 
         isFree: true,
         price: true,
         compareAtPrice: true,
-        instructor: { select: { name: true, credentials: true } },
+        instructor: { select: { name: true, credentials: true, image: true } },
         modules: {
           orderBy: { order: 'asc' },
           select: {
@@ -170,16 +170,28 @@ export default async function CourseDetailPage({ params, searchParams }: Props) 
 
           <h1 className="text-3xl font-bold text-slate-900 leading-tight">{course.title}</h1>
           <p className="mt-4 text-slate-600 leading-relaxed">{course.description}</p>
-          <p className="mt-3 text-sm text-slate-500">
-            Taught by{' '}
-            <span className="font-medium text-slate-700">{course.instructor.name}</span>
-            {' · '}
-            {course._count.enrollments} learner
-            {course._count.enrollments !== 1 ? 's' : ''} enrolled
-          </p>
-          {course.instructor.credentials && (
-            <p className="mt-0.5 text-xs text-slate-500">{course.instructor.credentials}</p>
-          )}
+          <div className="mt-4 flex items-center gap-3">
+            {course.instructor.image && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={course.instructor.image}
+                alt=""
+                className="h-12 w-12 shrink-0 rounded-full object-cover object-top border border-slate-200"
+              />
+            )}
+            <div>
+              <p className="text-sm text-slate-500">
+                Taught by{' '}
+                <span className="font-medium text-slate-700">{course.instructor.name}</span>
+                {' · '}
+                {course._count.enrollments} learner
+                {course._count.enrollments !== 1 ? 's' : ''} enrolled
+              </p>
+              {course.instructor.credentials && (
+                <p className="mt-0.5 text-xs text-slate-500">{course.instructor.credentials}</p>
+              )}
+            </div>
+          </div>
 
           {/* Curriculum */}
           <section className="mt-10" aria-labelledby="curriculum-heading">

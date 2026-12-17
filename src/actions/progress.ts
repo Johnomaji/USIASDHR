@@ -47,5 +47,12 @@ export async function markLessonComplete(formData: FormData) {
 
   // Only allow redirects to internal /learn/* paths to prevent open redirect
   const safeHref = nextHref?.startsWith('/learn/') ? nextHref : null
-  redirect(safeHref ?? '/dashboard')
+  if (safeHref) redirect(safeHref)
+
+  // The last lesson of the course: show the certificate it just earned, if any.
+  const certificate = await prisma.certificate.findUnique({
+    where: { userId_courseId: { userId: session.user.id, courseId: enrollment.courseId } },
+    select: { certificateCode: true },
+  })
+  redirect(certificate ? `/verify/${certificate.certificateCode}` : '/dashboard')
 }

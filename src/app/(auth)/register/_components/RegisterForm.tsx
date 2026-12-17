@@ -43,6 +43,9 @@ export default function RegisterForm() {
         <label htmlFor="name" className="block text-sm font-medium text-slate-700">
           Full name
         </label>
+        <p id="name-hint" className="text-xs text-slate-500">
+          Enter your first and last name exactly as you want them printed on your certificates.
+        </p>
         <input
           id="name"
           name="name"
@@ -50,9 +53,9 @@ export default function RegisterForm() {
           autoComplete="name"
           required
           aria-invalid={state?.errors?.name ? true : undefined}
-          aria-describedby={state?.errors?.name ? 'name-error' : undefined}
+          aria-describedby={state?.errors?.name ? 'name-hint name-error' : 'name-hint'}
           className={inputClass}
-          placeholder="Your name"
+          placeholder="e.g. Adaeze Nwosu"
         />
         {state?.errors?.name && (
           <p id="name-error" role="alert" className="text-sm text-red-600">

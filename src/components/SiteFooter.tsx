@@ -78,6 +78,11 @@ export default function SiteFooter() {
                   Register
                 </Link>
               </li>
+              <li>
+                <Link href="/verify" className="hover:text-white transition-colors">
+                  Verify a certificate
+                </Link>
+              </li>
             </ul>
           </div>
         </div>

@@ -27,7 +27,14 @@ const emailField = z
 // ── Register ─────────────────────────────────────────────────────────────────
 
 const registerSchema = z.object({
-  name: z.string().min(2, { error: 'Name must be at least 2 characters.' }).trim(),
+  // Printed on certificates, so ask for a first and last name, not a nickname.
+  name: z
+    .string()
+    .trim()
+    .min(2, { error: 'Name must be at least 2 characters.' })
+    .max(70, { error: 'Name must be 70 characters or fewer.' })
+    .refine((v) => v.split(/\s+/).length >= 2, { error: 'Please enter your first and last name.' })
+    .transform((v) => v.replace(/\s+/g, ' ')),
   email: emailField,
   password: z
     .string()
